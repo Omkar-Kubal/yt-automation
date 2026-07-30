@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MoneyPrinter Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark"><i data-lucide="clapperboard"></i></span>
+          <span class="brand-copy">
+            <strong>MoneyPrinter</strong>
+            <small>Shorts Studio</small>
+          </span>
+        </div>
+
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-item active" data-view-target="dashboard" type="button">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Dashboard</span>
+          </button>
+          <button class="nav-item" data-view-target="create" type="button">
+            <i data-lucide="scissors"></i>
+            <span>Create Clips</span>
+          </button>
+          <button class="nav-item" data-view-target="automation" type="button">
+            <i data-lucide="workflow"></i>
+            <span>Automation</span>
+          </button>
+        </nav>
+
+        <div class="connection-status">
+          <span class="status-dot" id="connectionDot"></span>
+          <span id="connectionText">Checking backend</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="viewEyebrow">Content library</p>
+            <h1 id="viewTitle">Your clips</h1>
+          </div>
+          <button class="icon-button mobile-nav-toggle" id="mobileNavToggle" type="button" title="Open navigation">
+            <i data-lucide="menu"></i>
+          </button>
+          <button class="button primary topbar-create" data-view-target="create" type="button">
+            <i data-lucide="plus"></i>
+            Create clips
+          </button>
+        </header>
+
+        <section class="view active" id="dashboardView" data-view="dashboard">
+          <div class="library-tabs" role="tablist" aria-label="Library views">
+            <button class="library-tab active" id="libraryCandidatesTab" type="button" role="tab" aria-selected="true">
+              <i data-lucide="list-video"></i>
+              Candidates
+            </button>
+            <button class="library-tab" id="libraryPerformanceTab" type="button" role="tab" aria-selected="false">
+              <i data-lucide="chart-no-axes-combined"></i>
+              Performance
+            </button>
+          </div>
+
+          <section class="run-quality-panel" id="analysisModeBanner">
+            <div class="section-heading">
+              <i data-lucide="monitor-check"></i>
+              <div><h2>Analysis mode</h2><p>Codex CLI runs generation and posting. This dashboard monitors health, clips, QA, uploads, and analytics.</p></div>
+            </div>
+          </section>
+
+          <section class="run-quality-panel" id="systemHealthPanel">
+            <div class="section-heading">
+              <i data-lucide="activity"></i>
+              <div><h2>Pipeline health</h2><p>Runtime checks before the next clipping run.</p></div>
+            </div>
+            <div class="health-checks" id="systemHealthChecks"></div>
+          </section>
+
+          <div id="candidateLibraryPanel">
+          <div class="metric-strip" aria-label="Clip summary">
+            <div class="metric">
+              <span>Total clips</span>
+              <strong id="metricTotal">0</strong>
+            </div>
+            <div class="metric">
+              <span>Ready</span>
+              <strong id="metricReady">0</strong>
+            </div>
+            <div class="metric">
+              <span>Uploaded</span>
+              <strong id="metricUploaded">0</strong>
+            </div>
+            <div class="metric">
+              <span>Active</span>
+              <strong id="metricActive">0</strong>
+            </div>
+            <div class="metric">
+              <span>Failed</span>
+              <strong id="metricFailed">0</strong>
+            </div>
+          </div>
+
+          <div class="library-toolbar">
+            <label class="search-control" for="clipSearch">
+              <i data-lucide="search"></i>
+              <input id="clipSearch" type="search" placeholder="Search clips or creators" />
+            </label>
+            <select id="statusFilter" class="select-control" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="not_requested">Ready</option>
+              <option value="queued">Queued</option>
+              <option value="uploading">Uploading</option>
+              <option value="uploaded">Uploaded</option>
+              <option value="failed">Failed</option>
+            </select>
+            <select id="creatorFilter" class="select-control" aria-label="Filter by creator">
+              <option value="">All creators</option>
+            </select>
+            <button class="icon-button" id="refreshClipsButton" type="button" title="Refresh clips">
+              <i data-lucide="refresh-cw"></i>
+            </button>
+          </div>
+
+          <div class="library-frame">
+            <div class="table-wrap">
+              <table class="clip-table">
+                <thead>
+                  <tr>
+                    <th>Clip</th>
+                    <th>Source</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody id="clipsTableBody"></tbody>
+              </table>
+            </div>
+            <div class="library-state" id="libraryState">
+              <i data-lucide="film"></i>
+              <strong>No clips yet</strong>
+              <span>Generated clips will appear here.</span>
+              <button class="button secondary" data-view-target="create" type="button">
+                Create your first clips
+              </button>
+            </div>
+          </div>
+          </div>
+
+          <div class="performance-panel hidden" id="performancePanel">
+            <div class="analytics-toolbar">
+              <div>
+                <span class="status-kicker">YouTube Analytics</span>
+                <strong id="analyticsOauthStatus">Checking connection</strong>
+              </div>
+              <div class="toolbar-actions">
+                <button class="button secondary" id="analyticsConnectButton" type="button">
+                  <i data-lucide="link"></i>
+                  Connect
+                </button>
+                <button class="button secondary" id="analyticsSyncButton" type="button">
+                  <i data-lucide="refresh-cw"></i>
+                  Sync now
+                </button>
+              </div>
+            </div>
+            <div class="performance-metrics" id="performanceMetrics"></div>
+            <section class="performance-section" id="analyticsSnapshotState">
+              <div class="section-heading">
+                <i data-lucide="clock-3"></i>
+                <div><h2>Snapshot state</h2><p>Pending, running, failed, and completed analytics checkpoints per uploaded clip.</p></div>
+              </div>
+              <div class="snapshot-state-list" id="analyticsSnapshotList"></div>
+            </section>
+            <section class="performance-section">
+              <div class="section-heading">
+                <i data-lucide="gauge"></i>
+                <div><h2>Equal-age performance</h2><p>Profile and duration medians at the same checkpoint.</p></div>
+              </div>
+              <div class="performance-table-wrap" id="performanceSummary"></div>
+            </section>
+            <section class="performance-section">
+              <div class="section-heading">
+                <i data-lucide="sliders-horizontal"></i>
+                <div><h2>Optimization recommendations</h2><p>Suggested profile changes wait for approval.</p></div>
+              </div>
+              <div class="recommendations-list" id="recommendationsList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="createView" data-view="create">
+          <div class="create-layout">
+            <form class="tool-panel" id="createClipsForm">
+              <section class="form-section">
+                <div class="section-heading">
+                  <i data-lucide="link-2"></i>
+                  <div>
+                    <h2>Source video</h2>
+                    <p>Paste the YouTube video you want to turn into Shorts.</p>
+                  </div>
+                </div>
+                <label class="field">
+                  <span>YouTube video link</span>
+                  <input
+                    id="youtubeSourceUrl"
+                    type="url"
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    required
+                  />
+                </label>
+                <label class="field profile-field">
+                  <span>Content profile</span>
+                  <select id="contentProfileSelect">
+                    <option value="kids" selected>Kids Shorts - smart review</option>
+                    <option value="legacy">Legacy clipping</option>
+                  </select>
+                </label>
+              </section>
+
+              <section class="form-section">
+                <div class="section-heading">
+                  <i data-lucide="sliders-horizontal"></i>
+                  <div>
+                    <h2>Clip settings</h2>
+                    <p>AI selects complete moments near your target length.</p>
+                  </div>
+                </div>
+                <div class="field-grid hidden" id="legacyClipSettings">
+                  <label class="field">
+                    <span>Number of clips</span>
+                    <input id="clipCount" type="number" value="3" min="1" max="10" />
+                  </label>
+                  <label class="field">
+                    <span>Target duration</span>
+                    <div class="input-suffix">
+                      <input id="clipDuration" type="number" value="30" min="5" max="90" />
+                      <span>sec</span>
+                    </div>
+                  </label>
+                </div>
+                <div class="smart-settings" id="kidsClipSettings">
+                  <div class="field-grid">
+                    <label class="field">
+                      <span>Candidate pool</span>
+                      <input id="candidatePoolSize" type="number" value="8" min="4" max="16" />
+                    </label>
+                    <label class="field">
+                      <span>Final renders</span>
+                      <input id="renderCount" type="number" value="4" min="1" max="8" />
+                    </label>
+                    <label class="field">
+                      <span>Minimum duration</span>
+                      <div class="input-suffix">
+                        <input id="durationMin" type="number" value="20" min="10" max="60" />
+                        <span>sec</span>
+                      </div>
+                    </label>
+                    <label class="field">
+                      <span>Maximum duration</span>
+                      <div class="input-suffix">
+                        <input id="durationMax" type="number" value="45" min="15" max="90" />
+                        <span>sec</span>
+                      </div>
+                    </label>
+                  </div>
+                  <p class="form-note"><i data-lucide="shield-check"></i> Kids clips always wait for review before public upload.</p>
+                </div>
+              </section>
+
+              <section class="form-section">
+                <div class="section-heading">
+                  <i data-lucide="scan-face"></i>
+                  <div>
+                    <h2>Presentation</h2>
+                    <p>Choose the processing applied to every generated clip.</p>
+                  </div>
+                </div>
+                <div class="settings-list">
+                  <label class="setting-row">
+                    <span><strong>Face framing</strong><small>Track faces in a 9:16 crop</small></span>
+                    <input class="switch-input" id="faceFramingToggle" type="checkbox" checked />
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                  <label class="setting-row">
+                    <span><strong>Captions</strong><small>Generate and burn readable subtitles</small></span>
+                    <input class="switch-input" id="captionsToggle" type="checkbox" checked />
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                  <label class="setting-row">
+                    <span><strong>Original audio</strong><small>Keep the source video's speech and sound</small></span>
+                    <input class="switch-input" id="originalAudioToggle" type="checkbox" checked />
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                  <label class="setting-row">
+                    <span><strong>Background music</strong><small>Mix music quietly under original audio</small></span>
+                    <input class="switch-input" id="useMusicToggle" type="checkbox" />
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                </div>
+                <label class="field music-field hidden" id="musicFolderField">
+                  <span>Music folder</span>
+                  <input id="songFiles" type="file" accept=".mp3" webkitdirectory multiple />
+                </label>
+              </section>
+
+              <section class="form-section">
+                <div class="section-heading">
+                  <i data-lucide="youtube"></i>
+                  <div>
+                    <h2>Publishing</h2>
+                    <p>Uploads use the connected YouTube channel.</p>
+                  </div>
+                </div>
+                <div class="settings-list">
+                  <label class="setting-row">
+                    <span><strong>Made for Kids</strong><small>Apply YouTube's child-directed audience setting</small></span>
+                    <input class="switch-input" id="madeForKidsToggle" type="checkbox" checked />
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                  <label class="setting-row">
+                    <span><strong>Auto Upload Public</strong><small>Publish each clip after rendering</small></span>
+                    <input class="switch-input" id="autoUploadToggle" type="checkbox" />
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="form-section preflight-panel hidden" id="preflightPanel">
+                <div class="section-heading">
+                  <i data-lucide="shield-check"></i>
+                  <div>
+                    <h2>Preflight</h2>
+                    <p>Hard blockers stop the run; warnings stay visible for review.</p>
+                  </div>
+                </div>
+                <div class="preflight-checks" id="preflightChecks"></div>
+              </section>
+
+              <div class="form-actions">
+                <button class="button primary" id="generateButton" type="submit">
+                  <i data-lucide="scissors"></i>
+                  Generate clips
+                </button>
+                <button class="button danger hidden" id="cancelButton" type="button">
+                  <i data-lucide="square"></i>
+                  Cancel job
+                </button>
+              </div>
+            </form>
+
+            <aside class="job-panel" id="jobPanel">
+              <div class="job-panel-header">
+                <div>
+                  <span class="status-kicker">Current job</span>
+                  <h2 id="jobStatusTitle">Ready to create</h2>
+                </div>
+                <span class="status-badge ready" id="jobStatusBadge">Idle</span>
+              </div>
+              <div class="stage-list" id="stageList">
+                <div class="stage" data-stage="fetch"><i data-lucide="download"></i><span>Fetch</span></div>
+                <div class="stage" data-stage="analyze"><i data-lucide="scan-search"></i><span>Analyze</span></div>
+                <div class="stage" data-stage="ai_rank"><i data-lucide="list-ordered"></i><span>AI Rank</span></div>
+                <div class="stage" data-stage="render"><i data-lucide="clapperboard"></i><span>Render</span></div>
+                <div class="stage" data-stage="caption_qa"><i data-lucide="captions"></i><span>Caption QA</span></div>
+                <div class="stage" data-stage="review"><i data-lucide="badge-check"></i><span>Review</span></div>
+                <div class="stage" data-stage="upload"><i data-lucide="upload"></i><span>Upload</span></div>
+                <div class="stage" data-stage="measure"><i data-lucide="chart-no-axes-combined"></i><span>Measure</span></div>
+              </div>
+              <div class="log-viewer" id="logViewer">
+                <div class="log-header">
+                  <span>Live output</span>
+                  <button class="icon-button dark" id="logClearBtn" type="button" title="Clear output">
+                    <i data-lucide="trash-2"></i>
+                  </button>
+                </div>
+                <div class="log-body" id="logViewerBody"></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="automationView" data-view="automation">
+          <div class="automation-header">
+            <div>
+              <span class="status-badge planned">Next phase</span>
+              <h2>Automation controls</h2>
+              <p>Configure the future unattended channel workflow without enabling it yet.</p>
+            </div>
+            <button class="button secondary" type="button" disabled>
+              <i data-lucide="power"></i>
+              CLI controlled
+            </button>
+          </div>
+
+          <div class="automation-grid">
+            <section class="automation-section">
+              <div class="section-heading">
+                <i data-lucide="radio"></i>
+                <div><h3>Sources</h3><p>Channel and playlist inputs</p></div>
+              </div>
+              <label class="field disabled-field">
+                <span>YouTube channel or playlist</span>
+                <input type="url" placeholder="https://youtube.com/@channel" disabled />
+              </label>
+            </section>
+            <section class="automation-section">
+              <div class="section-heading">
+                <i data-lucide="calendar-clock"></i>
+                <div><h3>Schedule</h3><p>Fetch and publishing cadence</p></div>
+              </div>
+              <div class="field-grid">
+                <label class="field disabled-field"><span>Frequency</span><select disabled><option>Every 6 hours</option></select></label>
+                <label class="field disabled-field"><span>Upload limit</span><input type="number" value="3" disabled /></label>
+              </div>
+            </section>
+            <section class="automation-section">
+              <div class="section-heading">
+                <i data-lucide="shield-check"></i>
+                <div><h3>Run controls</h3><p>Duplicates, retries, and defaults</p></div>
+              </div>
+              <div class="automation-placeholder">
+                <span>Duplicate detection</span><strong>Enabled in CLI</strong>
+                <span>Schedule owner</span><strong>Codex remote</strong>
+                <span>Upload limit</span><strong>1 clip per run</strong>
+              </div>
+            </section>
+            <section class="automation-section">
+              <div class="section-heading">
+                <i data-lucide="list-plus"></i>
+                <div><h3>Source queue</h3><p>Read-only view of URLs used by Codex CLI scheduling.</p></div>
+              </div>
+              <div class="snapshot-state-list" id="automationSourcesList"></div>
+            </section>
+            <section class="automation-section">
+              <div class="section-heading">
+                <i data-lucide="history"></i>
+                <div><h3>Recent CLI runs</h3><p>Generation, selected clip, upload, and YouTube result state.</p></div>
+              </div>
+              <div class="snapshot-state-list" id="automationRunsList"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="modal-backdrop hidden" id="clipPreviewModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-header">
+          <div>
+            <span class="status-kicker">Clip details</span>
+            <h2 id="modalTitle">Preview clip</h2>
+          </div>
+          <button class="icon-button" id="closeClipModal" type="button" title="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="modal-content">
+          <div class="video-frame">
+            <video id="clipPreviewVideo" controls playsinline></video>
+          </div>
+          <form id="clipEditForm" class="edit-form">
+            <div class="preflight-checks hidden" id="clipQaPanel"></div>
+            <label class="field"><span>Title</span><input id="editClipTitle" maxlength="100" required /></label>
+            <label class="field"><span>Description</span><textarea id="editClipDescription" rows="5"></textarea></label>
+            <label class="field"><span>Tags</span><input id="editClipTags" placeholder="kids, learning, shorts" /></label>
+            <label class="setting-row compact">
+              <span><strong>Made for Kids</strong></span>
+              <input class="switch-input" id="editMadeForKids" type="checkbox" />
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <div class="modal-actions">
+              <a class="button secondary" id="modalDownloadButton" download>
+                <i data-lucide="download"></i>
+                Download
+              </a>
+              <button class="button primary" type="submit">
+                <i data-lucide="save"></i>
+                Save changes
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
