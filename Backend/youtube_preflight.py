@@ -3,7 +3,7 @@ import tempfile
 from typing import Callable, Optional
 
 from gpt import _ai_provider, generate_response, generate_vision_response
-from source_download import is_supported_youtube_url
+from source_download import apply_youtube_js_runtime_options, is_supported_youtube_url
 from system_health import _check_youtube_analytics, _check_youtube_oauth
 from utils import TEMP_DIR, resolve_ffmpeg_binary
 from youtube_cookies import apply_youtube_cookie_options, get_youtube_cookie_status
@@ -25,8 +25,11 @@ def _result_check(
     }
 
 
-def fetch_youtube_metadata(url: str) -> dict:
-    from yt_dlp import YoutubeDL
+def fetch_youtube_metadata(url: str, ydl_factory: Optional[Callable] = None) -> dict:
+    if ydl_factory is None:
+        from yt_dlp import YoutubeDL
+
+        ydl_factory = YoutubeDL
 
     options = {
         "quiet": True,
@@ -34,8 +37,9 @@ def fetch_youtube_metadata(url: str) -> dict:
         "noplaylist": True,
         "extract_flat": False,
     }
+    apply_youtube_js_runtime_options(options)
     apply_youtube_cookie_options(options)
-    with YoutubeDL(options) as ydl:
+    with ydl_factory(options) as ydl:
         return ydl.extract_info(url, download=False)
 
 
@@ -153,8 +157,8 @@ def run_youtube_preflight(
             checks.append(_result_check("source_available", "Source fetch", "failed", "blocker", str(err)))
 
     for check_id, label, checker, hard_fail in (
-        ("gemini_text", "Gemini text", gemini_text_checker, True),
-        ("gemini_vision", "Gemini vision", gemini_vision_checker, True),
+        ("gemini_text", "Gemini text", gemini_text_checker, False),
+        ("gemini_vision", "Gemini vision", gemini_vision_checker, False),
         ("ffmpeg", "FFmpeg", ffmpeg_checker, True),
         ("disk", "Temp disk", disk_checker, True),
         ("youtube_oauth", "YouTube upload auth", upload_oauth_checker, False),

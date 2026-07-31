@@ -75,6 +75,39 @@ def test_list_channel_video_urls_returns_latest_watch_urls(monkeypatch):
     assert captured_opts["playlistend"] == 2
 
 
+def test_list_channel_video_urls_retries_without_cookies_when_browser_cookie_copy_fails(
+    monkeypatch,
+):
+    attempts = []
+
+    class FakeYoutubeDL:
+        def __init__(self, opts):
+            attempts.append(dict(opts))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def extract_info(self, url, download):
+            if len(attempts) == 1:
+                raise RuntimeError("Could not copy Chrome cookie database")
+            return {"entries": [{"id": "latest"}]}
+
+    monkeypatch.setenv("YOUTUBE_COOKIES_MODE", "browser")
+    monkeypatch.setenv("YOUTUBE_COOKIES_BROWSER", "chrome")
+
+    urls = source_download.list_channel_video_urls(
+        "https://www.youtube.com/@OpenAI",
+        ydl_factory=FakeYoutubeDL,
+    )
+
+    assert urls == ["https://www.youtube.com/watch?v=latest"]
+    assert "cookiesfrombrowser" in attempts[0]
+    assert "cookiesfrombrowser" not in attempts[1]
+
+
 def test_download_youtube_channel_downloads_latest_urls(monkeypatch, tmp_path):
     monkeypatch.setattr(
         source_download,

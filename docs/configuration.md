@@ -40,7 +40,7 @@ Use `.env.example` as your template.
 | `EDGE_TTS_VOICE` | Microsoft Edge TTS voice used when `TTS_PROVIDER=edge`. | `en-IN-NeerjaNeural` |
 | `TIKTOK_SESSION_ID` | TikTok session cookie. Only required when `TTS_PROVIDER=tiktok`. | empty |
 | `ASSEMBLY_AI_API_KEY` | If set, subtitles are generated with AssemblyAI; otherwise local subtitle generation is used. | empty |
-| `YOUTUBE_COOKIES_MODE` | Browser cookie mode for YouTube source downloads. Use `browser` or `off`. | `browser` |
+| `YOUTUBE_COOKIES_MODE` | Browser cookie mode for YouTube source downloads. Use `browser` or `off`. Public automation should leave this off unless a source requires signed-in access. | `off` |
 | `YOUTUBE_COOKIES_BROWSER` | Browser used by `yt-dlp` for YouTube cookies. Supported values depend on `yt-dlp`; default local choice is Chrome. | `chrome` |
 | `YOUTUBE_COOKIES_PROFILE` | Optional browser profile name/path for YouTube cookies. Leave empty for browser default. | empty |
 | `YOUTUBE_COOKIES_REFRESH_INTERVAL_SECONDS` | Background YouTube cookie validation interval. | `21600` |
@@ -160,8 +160,10 @@ uv run python Backend/cli.py run --channel-url "https://www.youtube.com/@Channel
 ```
 
 `preflight`, `run`, and `sources add` accept `--video-url`, `--channel-url`, or
-the backward-compatible `--url`. Channel inputs resolve to the latest channel
-video when a preflight, run, or scheduled run starts.
+the backward-compatible `--url`. Channel inputs expand to recent channel
+candidates when a preflight, run, or scheduled run starts. Scheduled runs rank
+those candidates by public trend signals such as view count, upload date,
+duration suitability, and source readiness before choosing one.
 
 The CLI is self-starting. If the local Flask API or worker heartbeat is missing,
 it starts `Backend/main.py` and `Backend/worker.py` in the background and writes
@@ -173,9 +175,12 @@ runtime files under `temp/.runtime/`:
 - `worker.log`
 
 `schedule-run --preset kids-auto` is the Codex remote entrypoint. It picks the
-next enabled automation source, blocks duplicate source video IDs, generates
-Kids candidates, selects one QA-passing clip, uploads it publicly, confirms the
-YouTube URL, and verifies analytics snapshots were scheduled.
+next enabled automation source, blocks duplicate source video IDs, records
+durable progress after generation and upload jobs are queued, generates Kids
+candidates, selects one QA-passing clip, uploads it publicly, confirms the
+YouTube URL, and verifies analytics snapshots were scheduled. If a previous
+scheduled process exited while a backend job continued, the next scheduled run
+resumes the incomplete automation run before creating a new one.
 
 CLI exit codes:
 

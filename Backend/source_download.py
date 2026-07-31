@@ -61,11 +61,23 @@ def _youtube_watch_url(entry: dict) -> Optional[str]:
     return None
 
 
-def list_channel_video_urls(
+def _entry_int(entry: dict, *keys: str) -> Optional[int]:
+    for key in keys:
+        value = entry.get(key)
+        if value in (None, ""):
+            continue
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def list_channel_video_candidates(
     channel_url: str,
     limit: int = 1,
     ydl_factory: Optional[Callable] = None,
-) -> list[str]:
+) -> list[dict]:
     if not is_supported_youtube_channel_url(channel_url):
         raise ValueError("Only YouTube channel URLs are supported.")
 
@@ -84,20 +96,57 @@ def list_channel_video_urls(
     }
     apply_youtube_cookie_options(options)
 
-    with ydl_factory(options) as ydl:
-        info = ydl.extract_info(_channel_videos_url(channel_url), download=False)
+    try:
+        with ydl_factory(options) as ydl:
+            info = ydl.extract_info(_channel_videos_url(channel_url), download=False)
+    except Exception as err:
+        if not is_cookie_auth_error(err) or "cookiesfrombrowser" not in options:
+            raise
+        mark_cookie_status(
+            "disabled",
+            "Chrome cookies could not be read; retrying public channel lookup without cookies.",
+        )
+        public_options = _without_browser_cookies(options)
+        with ydl_factory(public_options) as ydl:
+            info = ydl.extract_info(_channel_videos_url(channel_url), download=False)
 
     entries = info.get("entries") or []
-    urls = []
-    for entry in entries:
+    candidates = []
+    for index, entry in enumerate(entries):
         if not entry:
             continue
         watch_url = _youtube_watch_url(entry)
         if watch_url:
-            urls.append(watch_url)
-        if len(urls) >= safe_limit:
+            candidates.append(
+                {
+                    "url": watch_url,
+                    "id": entry.get("id"),
+                    "title": entry.get("title"),
+                    "viewCount": _entry_int(entry, "view_count", "viewCount", "views"),
+                    "uploadDate": entry.get("upload_date") or entry.get("uploadDate"),
+                    "duration": _entry_int(entry, "duration", "durationSeconds"),
+                    "rankIndex": index,
+                }
+            )
+        if len(candidates) >= safe_limit:
             break
 
+    if not candidates:
+        raise RuntimeError("No videos found for this YouTube channel.")
+    return candidates
+
+
+def list_channel_video_urls(
+    channel_url: str,
+    limit: int = 1,
+    ydl_factory: Optional[Callable] = None,
+) -> list[str]:
+    candidates = list_channel_video_candidates(
+        channel_url,
+        limit=limit,
+        ydl_factory=ydl_factory,
+    )
+    urls = [candidate["url"] for candidate in candidates if candidate.get("url")]
     if not urls:
         raise RuntimeError("No videos found for this YouTube channel.")
     return urls
@@ -122,13 +171,18 @@ def _youtube_download_options(target_dir: Path) -> dict:
     ffmpeg_binary = os.getenv("FFMPEG_BINARY", "").strip().strip('"')
     if ffmpeg_binary:
         options["ffmpeg_location"] = ffmpeg_binary
+    apply_youtube_js_runtime_options(options)
+    apply_youtube_cookie_options(options)
+    return options
+
+
+def apply_youtube_js_runtime_options(options: dict) -> dict:
     js_runtime = os.getenv("YOUTUBE_JS_RUNTIME", "").strip().strip('"')
     if not js_runtime:
         js_runtime = shutil.which("node") or ""
     if js_runtime:
         options["js_runtimes"] = {"node": {"path": js_runtime}}
         options["remote_components"] = {"ejs:github"}
-    apply_youtube_cookie_options(options)
     return options
 
 
